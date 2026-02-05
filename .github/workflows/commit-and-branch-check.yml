@@ -1,0 +1,42 @@
+name: Commit & Branch Rules
+
+on:
+  pull_request:
+    branches: [ main, dev ]
+
+jobs:
+  rules-check:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Check branch name
+        run: |
+          BRANCH="${GITHUB_HEAD_REF}"
+          REGEX="^(feature|fix|hotfix|chore|ci)/[a-z0-9-]+$"
+
+          echo "Branch: $BRANCH"
+
+          if [[ ! "$BRANCH" =~ $REGEX ]]; then
+            echo "❌ Branch name not allowed"
+            echo "Expected: feature|fix|hotfix|chore|ci/<slug>"
+            exit 1
+          fi
+
+      - name: Check commit messages
+        run: |
+          REGEX="^(feat|fix|docs|style|refactor|test|chore|ci)(\\([a-z-]+\\))?: .{10,}$"
+
+          COMMITS=$(git log origin/${{ github.base_ref }}..HEAD --pretty=format:%s)
+
+          echo "$COMMITS" | while read commit; do
+            echo "Checking: $commit"
+            if [[ ! "$commit" =~ $REGEX ]]; then
+              echo "❌ Invalid commit message"
+              exit 1
+            fi
+          done
